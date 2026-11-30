@@ -1,6 +1,5 @@
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.action_chains import ActionChains
-from selenium.webdriver.support.ui import WebDriverWait
 from pages.base_page import BasePage
 
 
@@ -12,7 +11,14 @@ class InteractionsPage(BasePage):
 
     def sortable_items(self):
         locator = (By.CSS_SELECTOR, "#demo-tabpane-list .list-group-item")
-        self.find_visible(locator)
+        self.wait.until(
+            lambda browser: (items := browser.find_elements(*locator))
+            and all(
+                item.get_attribute("draggable") == "true"
+                and item.get_attribute("data-handler-id")
+                for item in items
+            )
+        )
         return self.driver.find_elements(*locator)
 
     def move_first_sortable_item_to_second(self):
@@ -20,13 +26,12 @@ class InteractionsPage(BasePage):
         before = [item.text for item in items]
         source, target = items[0], items[1]
         self.scroll_to(source)
+        drop_offset_y = max(1, int(target.size["height"] * 0.35))
         ActionChains(self.driver).move_to_element(source).click_and_hold().pause(
-            0.15
-        ).move_by_offset(0, max(8, int(source.size["height"] * 0.45))).pause(
-            0.1
-        ).move_to_element(target).pause(0.1).move_by_offset(
-            0, max(6, int(target.size["height"] * 0.2))
-        ).pause(0.15).release().perform()
+            0.2
+        ).move_to_element_with_offset(target, 0, drop_offset_y).pause(
+            0.2
+        ).release().perform()
 
         def reordered(browser):
             current = [
@@ -46,7 +51,13 @@ class InteractionsPage(BasePage):
         item = self.find_clickable((By.CSS_SELECTOR, "#verticalListContainer li"))
         self.scroll_to(item)
         item.click()
-        return item.get_attribute("class")
+
+        def selected(browser):
+            current = browser.find_element(By.CSS_SELECTOR, "#verticalListContainer li")
+            classes = current.get_attribute("class") or ""
+            return classes if "active" in classes else False
+
+        return self.wait_until(selected)
 
     def open_resizable(self):
         self.open(f"{self.BASE_URL}/resizable")
@@ -69,17 +80,33 @@ class InteractionsPage(BasePage):
         return before, after
 
     def open_draggable(self):
+        # The live site spells this route "dragabble".
         self.open(f"{self.BASE_URL}/dragabble")
+        # The box is in the HTML before jQuery UI has made it draggable.
+        # A drag before this check does not move it.
+        self.wait_until(
+            lambda browser: browser.execute_script(
+                """
+                const box = document.querySelector('#dragBox');
+                return !!window.jQuery?.ui
+                    && !!window.jQuery.data(box, 'ui-draggable');
+                """
+            ),
+            timeout=60,
+        )
 
     def drag_simple_box(self):
         box = self.find_visible((By.ID, "dragBox"))
         self.scroll_to(box)
         before = box.location.copy()
-        offset_x = -(box.size["width"] // 2) + 6
-        offset_y = -(box.size["height"] // 2) + 6
+        # Start on the padding. A press on the label selects the text instead.
+        offset_x = -(box.size["width"] // 2) + 2
+        offset_y = -(box.size["height"] // 2) + 2
         ActionChains(self.driver).move_to_element_with_offset(
             box, offset_x, offset_y
-        ).click_and_hold().pause(0.1).move_by_offset(100, 60).pause(0.1).release().perform()
+        ).click_and_hold().pause(0.1).move_by_offset(4, 0).pause(
+            0.1
+        ).move_by_offset(96, 60).pause(0.1).release().perform()
 
         def moved(browser):
             current = browser.find_element(By.ID, "dragBox").location.copy()
@@ -90,7 +117,19 @@ class InteractionsPage(BasePage):
 
     def open_droppable(self):
         self.open(f"{self.BASE_URL}/droppable")
-        self.wait = WebDriverWait(self.driver, 20)
+        # Both widgets must be initialised. The elements are visible earlier.
+        self.wait_until(
+            lambda browser: browser.execute_script(
+                """
+                const source = document.querySelector('#draggable');
+                const target = document.querySelector('#droppable');
+                return !!window.jQuery?.ui
+                    && !!window.jQuery.data(source, 'ui-draggable')
+                    && !!window.jQuery.data(target, 'ui-droppable');
+                """
+            ),
+            timeout=60,
+        )
 
     def drop_drag_me_on_target(self):
         source = self.find_visible((By.ID, "draggable"))

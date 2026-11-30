@@ -6,7 +6,9 @@ from pages.widgets_page import WidgetsPage
 def test_accordion_first_section_has_content(driver):
     page = WidgetsPage(driver)
     page.open_accordion()
-    assert len(page.accordion_first_panel_text()) > 20
+    panel_text = page.accordion_first_panel_text()
+    assert len(panel_text) > 20
+    assert "lorem ipsum" in panel_text.lower()
 
 
 @pytest.mark.widgets

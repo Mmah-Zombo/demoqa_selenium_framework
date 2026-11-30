@@ -11,12 +11,18 @@ class BasePage:
 
     def open(self, url):
         expected_url = url.rstrip("/")
-        for attempt in range(2):
+        initial_app_wait = not getattr(
+            self.driver, "_demoqa_app_boot_attempted", False
+        )
+        # The first DemoQA page loads a large bundle. Later pages still get
+        # one retry, because a short network drop would otherwise fail the test.
+        timeout = 90 if initial_app_wait else 20
+        last_error = None
+        for _attempt in range(2):
             self.driver.get(url)
             try:
-                self.wait.until(
-                    lambda browser: browser.current_url.rstrip("/")
-                    == expected_url
+                WebDriverWait(self.driver, timeout).until(
+                    lambda browser: browser.current_url.rstrip("/") == expected_url
                     and browser.execute_script(
                         """
                         return document.readyState !== 'loading'
@@ -25,10 +31,11 @@ class BasePage:
                         """
                     )
                 )
+                self.driver._demoqa_app_boot_attempted = True
                 return
-            except TimeoutException:
-                if attempt == 1:
-                    raise
+            except TimeoutException as error:
+                last_error = error
+        raise last_error
 
     def find_visible(self, locator):
         return self.wait.until(
@@ -76,3 +83,10 @@ class BasePage:
             """,
             element,
         )
+
+    def wait_until(self, condition, timeout=None, message=None):
+        """Wait without changing the page object's normal timeout."""
+        wait = self.wait if timeout is None else WebDriverWait(self.driver, timeout)
+        if message is None:
+            return wait.until(condition)
+        return wait.until(condition, message)

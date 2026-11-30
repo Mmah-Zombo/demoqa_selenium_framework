@@ -1,14 +1,6 @@
-# Python
 __pycache__/
-*.py[cod]
-
-# Virtual environments
-.venv/
-venv/
-
-# pytest
 .pytest_cache/
-
-# Generated test reports and screenshots
-/reports/report.html
-/reports/screenshots/
+.venv/
+*.pyc
+.idea
+.DS_Store

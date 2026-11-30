@@ -1,3 +1,4 @@
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.action_chains import ActionChains
 from pages.base_page import BasePage
@@ -36,6 +37,11 @@ class ElementsPage(BasePage):
     SUBMIT = (By.ID, "submit")
     OUTPUT_NAME = (By.ID, "name")
     OUTPUT_EMAIL = (By.ID, "email")
+    # currentAddress and permanentAddress also exist on the textareas.
+    # Read the paragraphs inside #output so the assertion sees the result.
+    OUTPUT_CURRENT_ADDRESS = (By.CSS_SELECTOR, "#output #currentAddress")
+    OUTPUT_PERMANENT_ADDRESS = (By.CSS_SELECTOR, "#output #permanentAddress")
+    NO_RADIO = (By.ID, "noRadio")
 
     def open_text_box(self):
         self.open(self.TEXT_BOX_URL)
@@ -53,9 +59,47 @@ class ElementsPage(BasePage):
     def output_email(self):
         return self.find_visible(self.OUTPUT_EMAIL).text
 
+    def output_current_address(self):
+        return self.find_visible(self.OUTPUT_CURRENT_ADDRESS).text
+
+    def output_permanent_address(self):
+        return self.find_visible(self.OUTPUT_PERMANENT_ADDRESS).text
+
+    def output_paragraphs(self, settle_seconds=2):
+        """Return the text of any #output paragraphs.
+
+        An empty Text Box submit does not create those paragraphs. The short
+        settle time distinguishes that from a result that has not painted yet.
+        """
+        seen = []
+
+        def collect(browser):
+            nonlocal seen
+            seen = [
+                element.text.strip()
+                for element in browser.find_elements(By.CSS_SELECTOR, "#output p")
+                if element.is_displayed() and element.text.strip()
+            ]
+            return seen or False
+
+        try:
+            self.wait_until(collect, timeout=settle_seconds)
+        except TimeoutException:
+            return []
+        return seen
+
     def submitted_email_if_present(self):
         matches = self.driver.find_elements(*self.OUTPUT_EMAIL)
         return matches[0].text if matches else ""
+
+    def show_email_field(self):
+        self.scroll_to(self.find_visible(self.EMAIL))
+
+    def email_type(self):
+        return self.find_visible(self.EMAIL).get_attribute("type")
+
+    def email_value(self):
+        return self.find_visible(self.EMAIL).get_attribute("value")
 
     def email_validation_state(self):
         field = self.find_visible(self.EMAIL)
@@ -97,6 +141,23 @@ class ElementsPage(BasePage):
     def radio_result(self):
         return self.find_visible((By.CLASS_NAME, "text-success")).text
 
+    def radio_result_if_present(self):
+        matches = [
+            element
+            for element in self.driver.find_elements(By.CLASS_NAME, "text-success")
+            if element.is_displayed()
+        ]
+        return matches[0].text if matches else ""
+
+    def no_radio_is_disabled(self):
+        radio = self.find_visible(self.NO_RADIO)
+        return (not radio.is_enabled()) or radio.get_attribute("disabled") is not None
+
+    def click_no_radio_label(self):
+        label = self.find_clickable((By.CSS_SELECTOR, "label[for='noRadio']"))
+        self.scroll_to(label)
+        label.click()
+
     def open_buttons(self):
         self.open(self.BUTTONS_URL)
 
@@ -113,6 +174,17 @@ class ElementsPage(BasePage):
 
     def add_table_record(self, first, last, email, age, salary, department):
         self.click((By.ID, "addNewRecordButton"))
+        self.wait_until(
+            lambda browser: next(
+                (
+                    element
+                    for element in browser.find_elements(*self.TABLE_FIRST_NAME)
+                    if element.is_displayed()
+                ),
+                False,
+            ),
+            timeout=30,
+        )
         self.type_text(self.TABLE_FIRST_NAME, first)
         self.type_text(self.TABLE_LAST_NAME, last)
         self.type_text(self.TABLE_EMAIL, email)
@@ -123,11 +195,22 @@ class ElementsPage(BasePage):
         return self.table_row_for_email(email)
 
     def table_row_for_email(self, email):
+        """Return the cell texts of the row that contains this email."""
+
         def matching_row(browser):
             for row in browser.find_elements(By.CSS_SELECTOR, "table tr"):
-                cells = row.find_elements(By.TAG_NAME, "td")
-                if any(cell.text.strip() == email for cell in cells):
-                    return row.text.strip()
+                cells = [
+                    cell.text.strip() for cell in row.find_elements(By.TAG_NAME, "td")
+                ]
+                if email in cells:
+                    return cells
+            for row in browser.find_elements(By.CSS_SELECTOR, ".rt-tr"):
+                cells = [
+                    cell.text.strip()
+                    for cell in row.find_elements(By.CSS_SELECTOR, ".rt-td")
+                ]
+                if email in cells:
+                    return cells
             return False
 
-        return self.wait.until(matching_row)
+        return self.wait_until(matching_row, timeout=30)

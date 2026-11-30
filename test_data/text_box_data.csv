@@ -1,4 +1,6 @@
-name,email,current_address,permanent_address
-Sample One,sample.one@example.com,Freetown,Sierra Leone
-Sample Two,sample.two@example.com,Bo,Sierra Leone
-Sample Three,sample.three@example.com,Kenema,Sierra Leone
+name,email,current_address,permanent_address,expected
+Sample One,sample.one@example.com,Freetown,Sierra Leone,accepted
+Sample Two,sample.two@example.com,Bo,Sierra Leone,accepted
+Sample Three,sample.three@example.com,Kenema,Sierra Leone,accepted
+Aminata Kamara-Sesay,aminata.sesay@example.com,Wilberforce Street Freetown,Sierra Leone,accepted
+Test User,not-an-email,Freetown,Sierra Leone,rejected

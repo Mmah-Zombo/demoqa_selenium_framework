@@ -8,7 +8,8 @@ def test_sortable_list_items_can_be_reordered(driver):
     page.open_sortable()
     before = [item.text for item in page.sortable_items()]
     after = page.move_first_sortable_item_to_second()
-    assert before != after
+    assert before == ["One", "Two", "Three", "Four", "Five", "Six"]
+    assert after == ["Two", "One", "Three", "Four", "Five", "Six"]
 
 
 @pytest.mark.interactions
@@ -24,7 +25,8 @@ def test_resizable_box_changes_dimensions(driver):
     page = InteractionsPage(driver)
     page.open_resizable()
     before, after = page.resize_box()
-    assert after != before
+    assert after[0] > before[0]
+    assert after[1] > before[1]
 
 
 @pytest.mark.interactions
@@ -32,7 +34,8 @@ def test_draggable_box_changes_position(driver):
     page = InteractionsPage(driver)
     page.open_draggable()
     before, after = page.drag_simple_box()
-    assert before != after
+    assert after["x"] > before["x"]
+    assert after["y"] > before["y"]
 
 
 @pytest.mark.interactions

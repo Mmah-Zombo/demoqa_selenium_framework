@@ -17,6 +17,7 @@ class WidgetsPage(BasePage):
     PROGRESS_VALUE = (By.CSS_SELECTOR, "#progressBar [role='progressbar']")
 
     def open_accordion(self):
+        # The live site spells this route "accordian".
         self.open(f"{self.BASE_URL}/accordian")
 
     def accordion_first_panel_text(self):
@@ -45,11 +46,26 @@ class WidgetsPage(BasePage):
         self.open(f"{self.BASE_URL}/date-picker")
 
     def set_date(self, value):
+        """Set the date without a Windows-only select-all shortcut.
+
+        React Datepicker keeps its own state, so the field is focused and
+        the text is selected in the page, then the keys are typed. The
+        returned value is read back only after the input shows that date.
+        """
         field = self.find_visible((By.ID, "datePickerMonthYearInput"))
-        field.send_keys(Keys.CONTROL, "a")
+        self.scroll_to(field)
+        field.click()
+        self.driver.execute_script("arguments[0].focus(); arguments[0].select();", field)
         field.send_keys(value)
         field.send_keys(Keys.ENTER)
-        return field.get_attribute("value")
+
+        def committed(browser):
+            current = browser.find_element(By.ID, "datePickerMonthYearInput").get_attribute(
+                "value"
+            )
+            return current if current == value else False
+
+        return self.wait_until(committed)
 
     def open_select_menu(self):
         self.open(f"{self.BASE_URL}/select-menu")
@@ -66,8 +82,12 @@ class WidgetsPage(BasePage):
         self.click((By.ID, "startStopButton"))
 
     def wait_for_progress_complete(self):
-        return self.wait.until(
-            lambda browser: browser.find_element(*self.PROGRESS_VALUE)
-            .get_attribute("aria-valuenow")
-            == "100"
+        # The bar takes about ten seconds. A classroom network can run longer
+        # than the page object's normal 12 second wait.
+        return self.wait_until(
+            lambda browser: browser.find_element(*self.PROGRESS_VALUE).get_attribute(
+                "aria-valuenow"
+            )
+            == "100",
+            timeout=30,
         )
