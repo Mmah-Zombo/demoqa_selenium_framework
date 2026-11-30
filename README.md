@@ -100,7 +100,7 @@ not the final run.
 The report checked in with this project is the 29 November 2026 headless run:
 22 passed, 0 failed, 0 skipped, in 39.01 seconds.
 
-## Week 11 demonstration order
+## Testing order
 
 Run the stable checks first, then open the report, and run drag-and-drop last.
 Leave `SELENIUM_HEADLESS` unset so Chrome stays visible.
